@@ -270,9 +270,45 @@ fn main() {
             let _ = win.set_focus();
 
             let show = MenuItem::with_id(app, "show", "Show / Hide Helix", true, None::<&str>)?;
+            let reconnect_core = MenuItem::with_id(
+                app,
+                "reconnect_core",
+                "Switch to Mac Mini Core",
+                true,
+                None::<&str>,
+            )?;
             let pin = MenuItem::with_id(app, "pin", "Toggle Always on Top", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Helix", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &pin, &quit])?;
+            let menu = Menu::with_items(app, &[&show, &reconnect_core, &pin, &quit])?;
+
+            // Auto-reconnect from local offline fallback (127.0.0.1) back to Mac mini Core once reachable.
+            let watch_handle = app.handle().clone();
+            let watch_repo = repo.clone();
+            std::thread::spawn(move || {
+                loop {
+                    std::thread::sleep(Duration::from_secs(15));
+                    let Some(core_target) = read_core_ui_url(&watch_repo) else {
+                        continue;
+                    };
+                    let Some(win) = watch_handle.get_webview_window("main") else {
+                        continue;
+                    };
+                    let on_local_fallback = win.url().ok().is_some_and(|u| {
+                        u.host_str().is_some_and(|h| {
+                            h.eq_ignore_ascii_case("127.0.0.1")
+                                || h.eq_ignore_ascii_case("localhost")
+                        })
+                    });
+                    if on_local_fallback
+                        && is_core_reachable(&core_target)
+                        && let Ok(parsed) = core_target.parse()
+                    {
+                        let _ = win.navigate(parsed);
+                    }
+                }
+            });
+
+            let repo_for_menu = repo.clone();
 
             let mut tray = TrayIconBuilder::new().menu(&menu).tooltip("Helix");
             if let Some(icon) = app.default_window_icon() {
@@ -289,7 +325,7 @@ fn main() {
                         show_main_window(tray.app_handle());
                     }
                 })
-                .on_menu_event(|app, ev| match ev.id.as_ref() {
+                .on_menu_event(move |app, ev| match ev.id.as_ref() {
                     "show" => {
                         if let Some(win) = app.get_webview_window("main") {
                             if win.is_visible().unwrap_or(false) {
@@ -297,6 +333,16 @@ fn main() {
                             } else {
                                 show_main_window(app);
                             }
+                        }
+                    }
+                    "reconnect_core" => {
+                        if let Some(core_target) = read_core_ui_url(&repo_for_menu)
+                            && is_core_reachable(&core_target)
+                            && let Ok(parsed) = core_target.parse()
+                            && let Some(win) = app.get_webview_window("main")
+                        {
+                            let _ = win.navigate(parsed);
+                            show_main_window(app);
                         }
                     }
                     "pin" => {
@@ -308,8 +354,12 @@ fn main() {
                         }
                     }
                     "quit" => {
-                        if let Some(mut child) =
-                            app.state::<Backend>().0.lock().expect("backend lock").take()
+                        if let Some(mut child) = app
+                            .state::<Backend>()
+                            .0
+                            .lock()
+                            .expect("backend lock")
+                            .take()
                         {
                             let _ = child.kill();
                         }
@@ -345,19 +395,21 @@ mod tests {
             "\u{feff}[node]\nrole = \"body\"\ncore_url = \"https://core.example.ts.net/\"\n",
         )
         .unwrap();
-        std::fs::write(
-            tmp.join(".env"),
-            "\u{feff}HELIX_REMOTE_TOKEN=secret123\r\n",
-        )
-        .unwrap();
+        std::fs::write(tmp.join(".env"), "\u{feff}HELIX_REMOTE_TOKEN=secret123\r\n").unwrap();
         assert_eq!(
             read_core_ui_url(&tmp).as_deref(),
             Some("https://core.example.ts.net/?token=secret123")
         );
         let _ = std::fs::remove_dir_all(&tmp);
 
-        assert!(is_helix_origin(&Url::parse("https://core-node.tail00000.ts.net/").unwrap()));
-        assert!(is_helix_origin(&Url::parse("http://127.0.0.1:7700/").unwrap()));
-        assert!(!is_helix_origin(&Url::parse("https://docs.google.com/document/d/abc").unwrap()));
+        assert!(is_helix_origin(
+            &Url::parse("https://core-node.tail00000.ts.net/").unwrap()
+        ));
+        assert!(is_helix_origin(
+            &Url::parse("http://127.0.0.1:7700/").unwrap()
+        ));
+        assert!(!is_helix_origin(
+            &Url::parse("https://docs.google.com/document/d/abc").unwrap()
+        ));
     }
 }

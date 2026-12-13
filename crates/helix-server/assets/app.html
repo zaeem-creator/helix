@@ -80,8 +80,8 @@ button { cursor: pointer; }
 /* Left Rail */
 .sidebar {
   background: var(--bg-sidebar);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-right: 1px solid var(--border);
   display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; z-index: 30;
 }
@@ -208,8 +208,8 @@ button { cursor: pointer; }
   border-bottom: 1px solid var(--border);
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   background: rgba(9, 9, 11, 0.84);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   flex: none;
 }
 .topbar-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
@@ -680,8 +680,8 @@ button { cursor: pointer; }
   position: relative;
   max-width: 820px; margin: 0 auto;
   background: linear-gradient(180deg, rgba(16, 16, 20, 0.90), rgba(9, 9, 12, 0.95));
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 250, 242, 0.11);
   border-top: 1px solid rgba(var(--accent-rgb), 0.28);
   border-radius: 4px;
@@ -750,10 +750,14 @@ button { cursor: pointer; }
 }
 .wake-beacon {
   display: inline-flex; align-items: center; gap: 7px;
-  padding: 3px 2px;
+  padding: 3px 6px; border-radius: 6px; cursor: pointer;
   font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--fg-secondary); user-select: none;
+  transition: opacity 0.15s, background 0.15s;
 }
+.wake-beacon:hover { background: rgba(255,255,255,0.06); }
+.wake-beacon.off { opacity: 0.45; }
+.wake-beacon.off .wake-bar i { animation: none; opacity: 0.35; }
 .wake-bar {
   display: inline-flex; align-items: center; gap: 2px; height: 10px;
 }
@@ -910,8 +914,8 @@ button { cursor: pointer; }
 /* Right Inspector */
 .inspector {
   background: var(--bg-sidebar);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-left: 1px solid var(--border);
   display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
   transition: opacity 150ms ease;
@@ -965,7 +969,7 @@ button { cursor: pointer; }
 .at-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 10px 22px; border-bottom: 1px solid var(--border);
-  background: rgba(10, 10, 13, 0.78); backdrop-filter: blur(18px); flex: none;
+  background: rgba(10, 10, 13, 0.88); backdrop-filter: blur(8px); flex: none;
 }
 .at-tabs { display: flex; gap: 3px; flex-wrap: wrap; }
 .at-tab {
@@ -1115,7 +1119,7 @@ button { cursor: pointer; }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
 
 .card {
-  background: var(--bg-surface); backdrop-filter: blur(18px);
+  background: var(--bg-surface); backdrop-filter: blur(8px);
   border: 1px solid var(--border); border-radius: var(--radius-md); padding: 17px;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
 }
@@ -1530,9 +1534,9 @@ button { cursor: pointer; }
                 <span id="mic-label">Talk</span>
               </button>
               <span class="deck-sep"></span>
-              <span class="wake-beacon" id="wake-beacon" title='Always listening for "Hey Helix"'>
+              <span class="wake-beacon off" id="wake-beacon" role="button" tabindex="0" title='Click to toggle hands-free "Hey Helix" wake word (off by default to save laptop CPU)'>
                 <span class="wake-bar"><i></i><i></i><i></i></span>
-                <span id="wake-label">HEY HELIX</span>
+                <span id="wake-label">WAKE OFF</span>
               </span>
               <span class="mic-meter" id="mic-meter"><span class="mic-meter-fill" id="mic-meter-fill"></span></span>
               <span class="deck-sep"></span>
@@ -2277,14 +2281,58 @@ function startHelixOrb() {
   let thinkLevel = 0;
   let listenLevel = 0;
   let speakLevel = 0;
+  let lastDrawAt = 0;
+  let winFocused = typeof document.hasFocus === "function" ? document.hasFocus() : true;
 
-  function frame() {
-    // Smoothly interpolate project accent color so transitions feel organic
-    for (let k = 0; k < 3; k++) {
-      state.currentRgb[k] += (state.accentRgb[k] - state.currentRgb[k]) * 0.06;
+  function scheduleNext() {
+    if (document.hidden) {
+      helixRaf = 0;
+      return;
     }
-    state.smoothX += (state.pointerX - state.smoothX) * 0.035;
-    state.smoothY += (state.pointerY - state.smoothY) * 0.035;
+    helixRaf = requestAnimationFrame(frame);
+  }
+
+  window.addEventListener("focus", () => {
+    winFocused = true;
+    if (!document.hidden && !helixRaf) { lastDrawAt = 0; scheduleNext(); }
+  });
+  window.addEventListener("blur", () => { winFocused = false; });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (helixRaf) { cancelAnimationFrame(helixRaf); helixRaf = 0; }
+    } else if (!helixRaf) {
+      lastDrawAt = 0;
+      scheduleNext();
+    }
+  });
+
+  function frame(now) {
+    if (document.hidden) {
+      helixRaf = 0;
+      return;
+    }
+    const isThinking = state.coreMode === "thinking";
+    const isListening = state.coreMode === "listening";
+    const isSpeaking = state.coreMode === "speaking";
+    const isActive = isThinking || isListening || isSpeaking || state.activeView === "cad";
+
+    // Adaptive FPS: 30fps when focused & active, 10fps when focused & idle, 2fps when unfocused.
+    const minIntervalMs = !winFocused ? 500 : isActive ? 33 : 100;
+    if (lastDrawAt && now - lastDrawAt < minIntervalMs) {
+      scheduleNext();
+      return;
+    }
+    const dtScale = lastDrawAt ? Math.min(4.0, (now - lastDrawAt) / 16.67) : 1.0;
+    lastDrawAt = now;
+
+    // Smoothly interpolate project accent color so transitions feel organic
+    const colorBlend = Math.min(1, 0.06 * dtScale);
+    for (let k = 0; k < 3; k++) {
+      state.currentRgb[k] += (state.accentRgb[k] - state.currentRgb[k]) * colorBlend;
+    }
+    const ptrBlend = Math.min(1, 0.035 * dtScale);
+    state.smoothX += (state.pointerX - state.smoothX) * ptrBlend;
+    state.smoothY += (state.pointerY - state.smoothY) * ptrBlend;
 
     // Live Kokoro audio energy polling if analyser is active
     if (audioAnalyser && audioBins && ttsPlaying) {
@@ -2293,18 +2341,16 @@ function startHelixOrb() {
       for (let i = 0; i < audioBins.length; i++) sum += audioBins[i];
       state.audioEnergy = state.audioEnergy * 0.68 + (sum / (audioBins.length * 135)) * 0.32;
     } else if (!micRecorder && !(wakeState && Date.now() < wakeFollowUpUntil)) {
-      state.audioEnergy *= 0.88;
+      state.audioEnergy *= Math.pow(0.88, dtScale);
     }
 
     const [r, g, b] = state.currentRgb.map((v) => Math.round(v));
-    const isThinking = state.coreMode === "thinking";
-    const isListening = state.coreMode === "listening";
-    const isSpeaking = state.coreMode === "speaking";
 
     // Smoothly blend state envelopes (0..1) so transitions feel alive and physical
-    thinkLevel += ((isThinking ? 1 : 0) - thinkLevel) * 0.09;
-    listenLevel += ((isListening ? 1 : 0) - listenLevel) * 0.1;
-    speakLevel += ((isSpeaking ? 1 : 0) - speakLevel) * 0.1;
+    const envBlend = Math.min(1, 0.095 * dtScale);
+    thinkLevel += ((isThinking ? 1 : 0) - thinkLevel) * envBlend;
+    listenLevel += ((isListening ? 1 : 0) - listenLevel) * envBlend;
+    speakLevel += ((isSpeaking ? 1 : 0) - speakLevel) * envBlend;
 
     const modeBoost =
       thinkLevel * 0.95 +
@@ -2314,20 +2360,20 @@ function startHelixOrb() {
 
     // Calm, poised standby rotation; thinking is smoothly faster than prior standby
     const spinSpeed =
-      0.0038 +
-      thinkLevel * 0.0097 +
-      listenLevel * (0.005 + state.audioEnergy * 0.009) +
-      speakLevel * (0.007 + state.audioEnergy * 0.014);
+      (0.0038 +
+        thinkLevel * 0.0097 +
+        listenLevel * (0.005 + state.audioEnergy * 0.009) +
+        speakLevel * (0.007 + state.audioEnergy * 0.014)) * dtScale;
     spinPhase += spinSpeed;
-    outerArcAngle += 0.0022 + thinkLevel * 0.010 + listenLevel * 0.005 + speakLevel * 0.008;
-    t += 0.009 + modeBoost * 0.012;
+    outerArcAngle += (0.0022 + thinkLevel * 0.010 + listenLevel * 0.005 + speakLevel * 0.008) * dtScale;
+    t += (0.009 + modeBoost * 0.012) * dtScale;
     const breath = (Math.sin(t * 0.75) + 1) * 0.5;
 
-    // 1. Full-Screen Living Neural Field (#entity-bg-canvas)
+    // 1. Full-Screen Living Neural Field (#entity-bg-canvas at half-res for 4x lower GPU fill rate)
     const bg = $("entity-bg-canvas");
     if (bg) {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const w = Math.max(320, Math.round(window.innerWidth * 0.5));
+      const h = Math.max(200, Math.round(window.innerHeight * 0.5));
       if (bg.width !== w || bg.height !== h) { bg.width = w; bg.height = h; }
       const bctx = bg.getContext("2d");
       bctx.clearRect(0, 0, w, h);
@@ -2371,7 +2417,7 @@ function startHelixOrb() {
     // 2. Full-Center Living Background Volumetric Double-Helix (#helix-canvas)
     const canvas = $("helix-canvas");
     if (canvas && state.activeView === "chat") {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       const cssSize = Math.max(220, Math.round(canvas.clientWidth || 440));
       const targetPx = Math.round(cssSize * dpr);
       if (canvas.width !== targetPx || canvas.height !== targetPx) {
@@ -2657,9 +2703,9 @@ function startHelixOrb() {
       renderCadViewport(r, g, b);
     }
 
-    helixRaf = requestAnimationFrame(frame);
+    scheduleNext();
   }
-  helixRaf = requestAnimationFrame(frame);
+  scheduleNext();
 }
 
 // ---------------- Markdown Renderer
@@ -4305,13 +4351,18 @@ function playWakeChime() {
   } catch (_) {}
 }
 
+function isWakePrefEnabled() {
+  return localStorage.getItem("helix_wake_enabled") === "1";
+}
+
 function syncWakeUi() {
   const beacon = $("wake-beacon");
   const lbl = $("wake-label");
   const awake = Boolean(wakeState) && Date.now() < wakeFollowUpUntil;
   if (beacon && lbl) {
     beacon.classList.toggle("awake", awake);
-    lbl.textContent = awake ? "LISTENING" : "HEY HELIX";
+    beacon.classList.toggle("off", !wakeState);
+    lbl.textContent = awake ? "LISTENING" : wakeState ? "HEY HELIX" : "WAKE OFF";
   }
   // Watchdog: never let the Helix animation stay stuck once all work is finished
   if (
@@ -4526,10 +4577,25 @@ function stopWakeWord() {
   if (state.coreMode === "listening" && !micRecorder) setCoreMode("idle", "STANDBY");
 }
 
+if ($("wake-beacon")) {
+  const toggleWake = async () => {
+    if (wakeState) {
+      localStorage.setItem("helix_wake_enabled", "0");
+      stopWakeWord();
+      $("activity").textContent = "Wake word paused (saves laptop CPU). Use Talk or click WAKE OFF to re-enable.";
+    } else {
+      localStorage.setItem("helix_wake_enabled", "1");
+      await startWakeWord({ silent: false });
+    }
+  };
+  $("wake-beacon").onclick = toggleWake;
+  $("wake-beacon").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleWake(); } };
+}
+
 ["pointerdown", "keydown"].forEach((evt) => {
   document.addEventListener(evt, () => {
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-    if (!wakeState && !isMobileDevice()) startWakeWord({ silent: true });
+    if (!wakeState && !isMobileDevice() && isWakePrefEnabled()) startWakeWord({ silent: true });
   }, { passive: true });
 });
 
@@ -5300,7 +5366,8 @@ async function boot() {
   startHelixOrb();
   if (!isMobileDevice()) {
     await refreshMicList();
-    startWakeWord({ silent: true });
+    if (isWakePrefEnabled()) startWakeWord({ silent: true });
+    else syncWakeUi();
   }
   await loadProjects();
   connectWs();
@@ -5313,10 +5380,13 @@ async function boot() {
     if (d.ok && $("agents-count")) $("agents-count").textContent = String(d.total || 0);
   }).catch(() => {});
   setInterval(() => {
+    if (document.hidden) return;
     const hasRunning = state.jobs.some((j) => j.status === "running" || j.status === "queued");
     if (hasRunning || state.activeView === "coding") loadJobs();
-  }, 3000);
-  setInterval(loadSystemStatus, 20000);
+  }, 4000);
+  setInterval(() => {
+    if (!document.hidden) loadSystemStatus();
+  }, 30000);
 }
 boot();
 </script>

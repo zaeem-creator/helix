@@ -84,6 +84,7 @@ pub async fn ollama_generate(
         "model": model,
         "prompt": prompt,
         "stream": false,
+        "keep_alive": "24h",
         "options": { "temperature": 0.2, "num_ctx": 8192 }
     });
     if model.starts_with("qwen3") {

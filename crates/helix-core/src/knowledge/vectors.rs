@@ -92,7 +92,7 @@ impl Embedder for OllamaEmbedder {
         let resp = match self
             .client
             .post(&url)
-            .json(&json!({ "model": self.model, "input": clipped }))
+            .json(&json!({ "model": self.model, "input": clipped, "keep_alive": "24h" }))
             .send()
             .await
         {

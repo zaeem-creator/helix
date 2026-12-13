@@ -306,6 +306,13 @@ async fn handle_chat_ws(
                 maybe_expire_general_session(&state, &next_sess).await;
             }
             send_session_snapshot(&state, &out_tx, &next_sess).await;
+            if state.runtime.config.node.role.eq_ignore_ascii_case("core") {
+                let rt_warm = state.runtime.clone();
+                let sess_warm = next_sess;
+                tokio::spawn(async move {
+                    rt_warm.warm_session(&sess_warm).await;
+                });
+            }
             continue;
         }
         if kind != "chat" {
@@ -353,6 +360,10 @@ async fn handle_chat_ws(
         let dev_ctx = build_device_context(&frame, &user_agent);
         if !dev_ctx.is_empty() {
             origin_parts.push(dev_ctx);
+        }
+        let live_ctx = crate::ambient::format_live_state_block(&state).await;
+        if !live_ctx.is_empty() {
+            origin_parts.push(live_ctx);
         }
         if let Some(slug) = session.strip_prefix("project:") {
             let pfiles = build_project_files_context(&state.runtime.config, slug);

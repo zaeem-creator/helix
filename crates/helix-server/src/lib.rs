@@ -4,6 +4,7 @@
 //! Tailscale authentication, persistent Core/Body node mesh, wake arbitration,
 //! Streamable HTTP MCP server, 24/7 autonomy scheduler, and macOS iMessage bridge.
 
+pub mod ambient;
 pub mod atrium;
 pub mod auth;
 pub mod autonomy;
@@ -101,6 +102,7 @@ pub struct AppState {
     pub live_turns: Arc<RwLock<HashMap<String, LiveTurnHandle>>>,
     pub pending_restart: Arc<RwLock<Option<PendingRestart>>>,
     pub imessage_status: Arc<RwLock<String>>,
+    pub ambient: ambient::AmbientCache,
 }
 
 impl AppState {
@@ -124,6 +126,7 @@ impl AppState {
             live_turns: Arc::new(RwLock::new(HashMap::new())),
             pending_restart: Arc::new(RwLock::new(None)),
             imessage_status: Arc::new(RwLock::new(init_im)),
+            ambient: ambient::new_ambient_cache(),
         }
     }
 
@@ -171,6 +174,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/ws/chrome", get(ws::chrome_ws_handler))
         .route("/mcp", post(mcp::mcp_handler))
         .route("/api/nodes", get(list_nodes))
+        .route("/api/ambient", get(ambient_status))
         .route("/api/core/status", get(restart::core_live_status_api))
         .route("/api/core/restart", post(restart::core_restart_api))
         .route("/api/wake/claim", post(wake_claim))
@@ -408,6 +412,11 @@ async fn list_nodes(State(state): State<AppState>) -> Json<Value> {
     Json(json!({ "ok": true, "nodes": state.nodes.list().await }))
 }
 
+async fn ambient_status(State(state): State<AppState>) -> Json<Value> {
+    let snap = state.ambient.read().await.clone();
+    Json(json!({ "ok": true, "ambient": snap }))
+}
+
 async fn wake_claim(State(state): State<AppState>, Json(claim): Json<WakeClaim>) -> Json<Value> {
     let decision = state.wake.claim(claim).await;
     Json(serde_json::to_value(decision).unwrap_or_else(|_| json!({ "accepted": false })))
@@ -436,6 +445,10 @@ pub async fn serve(runtime: Arc<TurnRuntime>, host: &str, port: u16) -> anyhow::
         let rt_w = runtime.clone();
         tokio::spawn(async move {
             rt_w.warm_core().await;
+        });
+        let amb_state = state.clone();
+        tokio::spawn(async move {
+            ambient::run_ambient_refresher(amb_state).await;
         });
         let rt_s = runtime.clone();
         let sched_state = state.scheduler.clone();

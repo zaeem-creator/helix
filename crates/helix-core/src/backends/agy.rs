@@ -599,12 +599,27 @@ impl IntelligenceBackend for AntigravityBackend {
 
     async fn warm_worker(&self, session_id: &str, model: &str, effort: &str) {
         let slot = self.slot_for(session_id).await;
-        let mut guard = slot.lock().await;
-        if guard.as_mut().is_some_and(|w| !w.dirty && w.is_alive()) {
+        let Ok(mut guard) = slot.try_lock() else {
+            // A turn is already active in this session; never block or interfere.
+            return;
+        };
+        if guard
+            .as_mut()
+            .is_some_and(|w| !w.dirty && w.is_alive() && w.model == model && w.effort == effort)
+        {
             return;
         }
-        if let Ok(worker) = self.spawn_persistent(model, effort, "") {
-            *guard = Some(worker);
+        let prev_cid = self
+            .conversation_ids
+            .lock()
+            .await
+            .get(session_id)
+            .cloned()
+            .unwrap_or_default();
+        if let Ok(worker) = self.spawn_persistent(model, effort, &prev_cid)
+            && let Some(old) = guard.replace(worker)
+        {
+            old.kill().await;
         }
     }
 

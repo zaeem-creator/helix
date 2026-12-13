@@ -39,6 +39,21 @@ def extract_file_text(path: Path, max_chars: int = 48000) -> tuple[str, int]:
                 if total >= max_chars:
                     break
         return "\n\n".join(parts)[:max_chars], pages
+    if ext == ".docx":
+        import xml.etree.ElementTree as ET
+        import zipfile
+
+        with zipfile.ZipFile(str(path), "r") as zf:
+            xml_bytes = zf.read("word/document.xml")
+        root = ET.fromstring(xml_bytes)
+        ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+        paras: list[str] = []
+        for p in root.findall(".//w:p", ns):
+            runs = [t.text for t in p.findall(".//w:t", ns) if t.text]
+            line = "".join(runs).strip()
+            if line:
+                paras.append(line)
+        return "\n".join(paras)[:max_chars], max(1, len(paras) // 35)
     raw = path.read_bytes()
     text = raw.decode("utf-8", errors="replace")
     return text[:max_chars], 1
@@ -50,6 +65,7 @@ def ollama_generate(prompt: str, model: str = DEFAULT_MODEL, system: str = "", t
         "model": model,
         "prompt": prompt,
         "stream": False,
+        "keep_alive": "24h",
         "options": {"temperature": 0.2, "num_ctx": 8192},
     }
     if model.startswith("qwen3"):

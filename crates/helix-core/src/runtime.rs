@@ -97,17 +97,18 @@ impl TurnRuntime {
         let router = Router::new(config.clone());
         let backend: Arc<dyn IntelligenceBackend> =
             backend.unwrap_or_else(|| Arc::new(AntigravityBackend::new(config.clone())));
-        let embedder: Option<Arc<dyn Embedder>> =
-            if !config.knowledge.embedding_endpoint.trim().is_empty()
-                && !config.knowledge.embedding_model.trim().is_empty()
-            {
-                Some(Arc::new(OllamaEmbedder::new(
-                    config.knowledge.embedding_endpoint.clone(),
-                    config.knowledge.embedding_model.clone(),
-                )))
-            } else {
-                None
-            };
+        let is_body = config.node.role.eq_ignore_ascii_case("body");
+        let embedder: Option<Arc<dyn Embedder>> = if !is_body
+            && !config.knowledge.embedding_endpoint.trim().is_empty()
+            && !config.knowledge.embedding_model.trim().is_empty()
+        {
+            Some(Arc::new(OllamaEmbedder::new(
+                config.knowledge.embedding_endpoint.clone(),
+                config.knowledge.embedding_model.clone(),
+            )))
+        } else {
+            None
+        };
         Self {
             config,
             registry,
@@ -133,14 +134,75 @@ impl TurnRuntime {
         self.backend.cancel_turn(session_id).await;
     }
 
-    /// Pre-warm persistent default `agy` workers and local Ollama embedder on Core startup.
+    /// Pre-warm a specific session's persistent `agy` worker on its appropriate tier.
+    pub async fn warm_session(&self, session_id: &str) {
+        if !self.config.node.role.eq_ignore_ascii_case("core") {
+            return;
+        }
+        let use_reasoning = session_id
+            .strip_prefix("project:")
+            .and_then(|slug| self.knowledge.get_project(slug).ok().flatten())
+            .is_some_and(|p| p.default_tier.eq_ignore_ascii_case("reasoning"));
+        let (model, effort) = if use_reasoning {
+            (self.config.router.models.reasoning.clone(), "xhigh")
+        } else {
+            (self.config.router.models.execution.clone(), "medium")
+        };
+        self.backend.warm_worker(session_id, &model, effort).await;
+    }
+
+    /// Pre-warm persistent `agy` workers and pin local M6 Ollama models in VRAM on Core startup.
     pub async fn warm_core(&self) {
         let exec_model = self.config.router.models.execution.clone();
+        let reason_model = self.config.router.models.reasoning.clone();
         self.backend
             .warm_worker("project:general", &exec_model, "medium")
             .await;
+
+        // Also pre-warm up to 2 reasoning-tier projects so coding/engineering turns start hot.
+        if let Ok(projects) = self.knowledge.list_projects() {
+            let mut warmed = 0usize;
+            for p in projects {
+                if p.slug == "general" {
+                    continue;
+                }
+                if p.default_tier.eq_ignore_ascii_case("reasoning") {
+                    let sid = format!("project:{}", p.slug);
+                    self.backend.warm_worker(&sid, &reason_model, "xhigh").await;
+                    warmed += 1;
+                    if warmed >= 2 {
+                        break;
+                    }
+                }
+            }
+        }
+
         if let Some(emb) = &self.embedder {
             let _ = emb.embed("helix warmup").await;
+        }
+
+        // Pin gemma3:4b in M6 unified GPU memory for 24h so local summaries/distillation have 0 cold-load lag.
+        let endpoint = self
+            .config
+            .knowledge
+            .embedding_endpoint
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
+        if !endpoint.is_empty()
+            && let Ok(client) = reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(15))
+                .build()
+        {
+            let _ = client
+                .post(format!("{endpoint}/api/generate"))
+                .json(&serde_json::json!({
+                    "model": "gemma3:4b",
+                    "prompt": "",
+                    "keep_alive": "24h"
+                }))
+                .send()
+                .await;
         }
     }
 

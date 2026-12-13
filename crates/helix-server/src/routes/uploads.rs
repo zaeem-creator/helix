@@ -114,6 +114,40 @@ fn guess_mime(filename: &str) -> &'static str {
     }
 }
 
+fn is_extractable_doc_ext(filename: &str) -> bool {
+    let ext = filename
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(ext.as_str(), "pdf" | "docx")
+}
+
+fn extracted_sidecar_path(path: &std::path::Path) -> PathBuf {
+    let mut os = path.as_os_str().to_os_string();
+    os.push(".extracted.txt");
+    PathBuf::from(os)
+}
+
+fn spawn_doc_preextract(cfg: std::sync::Arc<helix_core::config::HelixConfig>, path: PathBuf) {
+    tokio::spawn(async move {
+        let path_str = path.display().to_string();
+        let res = helix_core::adapters::local_ai::run_local_ai_script(
+            &cfg,
+            &["extract-text", "--path", &path_str, "--max-chars", "24000"],
+            None,
+            25,
+        )
+        .await;
+        if res.get("ok").and_then(Value::as_bool) == Some(true)
+            && let Some(txt) = res.get("text").and_then(Value::as_str)
+            && !txt.trim().is_empty()
+        {
+            let _ = std::fs::write(extracted_sidecar_path(&path), txt);
+        }
+    });
+}
+
 fn is_inline_text_ext(filename: &str) -> bool {
     let ext = filename
         .rsplit('.')
@@ -209,6 +243,9 @@ pub(crate) async fn upload_file(
     let mime = guess_mime(&safe_name);
     let is_image = mime.starts_with("image/") && mime != "image/svg+xml";
     let is_text = is_inline_text_ext(&safe_name);
+    if is_extractable_doc_ext(&safe_name) {
+        spawn_doc_preextract(state.runtime.config.clone(), dst.clone());
+    }
     (
         StatusCode::OK,
         Json(json!({
@@ -271,6 +308,7 @@ pub(crate) async fn upload_delete(
         );
     }
     let p = uploads_dir(&state.runtime.config).join(&id);
+    let _ = std::fs::remove_file(extracted_sidecar_path(&p));
     match std::fs::remove_file(&p) {
         Ok(()) => (StatusCode::OK, Json(json!({ "ok": true, "id": id }))),
         Err(_) => (
@@ -516,6 +554,17 @@ pub(crate) fn build_turn_attachments_context(
             inline_budget = inline_budget.saturating_sub(slice.len());
             inline_blocks.push(format!(
                 "<attached_file name=\"{name}\" path=\"{abs_path}\">\n{slice}\n</attached_file>"
+            ));
+        } else if is_extractable_doc_ext(&name)
+            && inline_budget > 0
+            && let Ok(extracted) = std::fs::read_to_string(extracted_sidecar_path(&path))
+            && !extracted.trim().is_empty()
+        {
+            let take = extracted.len().min(inline_budget.min(14 * 1024));
+            let slice = &extracted[..extracted.floor_char_boundary(take)];
+            inline_budget = inline_budget.saturating_sub(slice.len());
+            inline_blocks.push(format!(
+                "<attached_file_text name=\"{name}\" path=\"{abs_path}\">\n{slice}\n</attached_file_text>"
             ));
         }
     }
