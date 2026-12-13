@@ -80,8 +80,6 @@ button { cursor: pointer; }
 /* Left Rail */
 .sidebar {
   background: var(--bg-sidebar);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border-right: 1px solid var(--border);
   display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; z-index: 30;
 }
@@ -181,7 +179,7 @@ button { cursor: pointer; }
 .status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .status-pill { display: inline-flex; align-items: center; gap: 7px; color: var(--fg-secondary); font-family: var(--font-mono); font-size: 11px; }
 .dot { width: 7px; height: 7px; border-radius: 99px; background: var(--muted); flex: none; }
-.dot.ok { background: var(--ok); box-shadow: 0 0 10px rgba(16,185,129,0.75); animation: pulseDot 2.4s ease-in-out infinite; }
+.dot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(16,185,129,0.70); }
 .dot.warn { background: var(--warn); }
 .dot.err { background: var(--err); }
 @keyframes pulseDot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(0.86); } }
@@ -208,8 +206,6 @@ button { cursor: pointer; }
   border-bottom: 1px solid var(--border);
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   background: rgba(9, 9, 11, 0.84);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   flex: none;
 }
 .topbar-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
@@ -313,7 +309,6 @@ button { cursor: pointer; }
   border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 138, 61, 0.42);
   background: rgba(18, 15, 13, 0.94);
-  backdrop-filter: blur(10px);
   font-size: 12.5px;
   position: relative;
   z-index: 6;
@@ -448,7 +443,7 @@ button { cursor: pointer; }
 .cad-hud-top > * { pointer-events: auto; }
 .cad-hud-group {
   display: inline-flex; align-items: center; gap: 5px;
-  background: rgba(8, 8, 11, 0.78); backdrop-filter: blur(12px);
+  background: rgba(8, 8, 11, 0.78);
   border: 1px solid var(--border); padding: 4px; border-radius: 6px;
 }
 .cad-hud-bot {
@@ -457,7 +452,7 @@ button { cursor: pointer; }
   pointer-events: none; flex-wrap: wrap;
 }
 .cad-telemetry {
-  background: rgba(8, 8, 11, 0.80); backdrop-filter: blur(10px);
+  background: rgba(8, 8, 11, 0.80);
   border: 1px solid rgba(var(--accent-rgb), 0.25);
   border-left: 2px solid var(--accent);
   padding: 8px 12px; border-radius: 4px;
@@ -467,7 +462,7 @@ button { cursor: pointer; }
 .cad-telemetry strong { color: var(--accent); font-weight: 600; }
 .cad-ai-bar {
   display: flex; gap: 6px; width: min(460px, 100%);
-  background: rgba(8, 8, 11, 0.84); backdrop-filter: blur(12px);
+  background: rgba(8, 8, 11, 0.84);
   border: 1px solid var(--border-strong); padding: 5px 6px; border-radius: 6px;
   pointer-events: auto;
 }
@@ -531,7 +526,6 @@ button { cursor: pointer; }
 .starter-btn {
   text-align: left;
   background: linear-gradient(180deg, rgba(18, 18, 22, 0.78), rgba(10, 10, 13, 0.84));
-  backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 250, 242, 0.08);
   border-left: 2px solid rgba(var(--accent-rgb), 0.52);
   border-radius: 3px; padding: 11px 13px; font-size: 12.5px;
@@ -572,7 +566,6 @@ button { cursor: pointer; }
   border: 1px solid var(--border);
   padding: 14px 18px;
   color: var(--fg);
-  backdrop-filter: blur(12px);
 }
 .msg-meta {
   display: flex; align-items: center; gap: 8px;
@@ -623,7 +616,7 @@ button { cursor: pointer; }
 .img-lightbox {
   position: fixed; inset: 0; z-index: 95;
   display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
-  background: rgba(6, 6, 9, 0.88); backdrop-filter: blur(8px); padding: 24px;
+  background: rgba(6, 6, 9, 0.88); padding: 24px;
 }
 .img-lightbox.open { display: flex; }
 .img-lightbox img {
@@ -680,8 +673,6 @@ button { cursor: pointer; }
   position: relative;
   max-width: 820px; margin: 0 auto;
   background: linear-gradient(180deg, rgba(16, 16, 20, 0.90), rgba(9, 9, 12, 0.95));
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 250, 242, 0.11);
   border-top: 1px solid rgba(var(--accent-rgb), 0.28);
   border-radius: 4px;
@@ -856,7 +847,6 @@ button { cursor: pointer; }
   display: none; position: absolute; inset: 14px; z-index: 30;
   border: 1.5px dashed rgba(var(--accent-rgb), 0.75);
   background: rgba(8, 8, 12, 0.82);
-  backdrop-filter: blur(10px);
   border-radius: 6px;
   align-items: center; justify-content: center;
   pointer-events: none;
@@ -914,8 +904,6 @@ button { cursor: pointer; }
 /* Right Inspector */
 .inspector {
   background: var(--bg-sidebar);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border-left: 1px solid var(--border);
   display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
   transition: opacity 150ms ease;
@@ -969,7 +957,7 @@ button { cursor: pointer; }
 .at-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 10px 22px; border-bottom: 1px solid var(--border);
-  background: rgba(10, 10, 13, 0.88); backdrop-filter: blur(8px); flex: none;
+  background: rgba(10, 10, 13, 0.88); flex: none;
 }
 .at-tabs { display: flex; gap: 3px; flex-wrap: wrap; }
 .at-tab {
@@ -1119,7 +1107,7 @@ button { cursor: pointer; }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
 
 .card {
-  background: var(--bg-surface); backdrop-filter: blur(8px);
+  background: var(--bg-surface);
   border: 1px solid var(--border); border-radius: var(--radius-md); padding: 17px;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
 }
@@ -1187,7 +1175,6 @@ button { cursor: pointer; }
 /* Modals */
 .backdrop {
   position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(8px);
   display: none; align-items: flex-start; justify-content: center;
   padding-top: 10vh; z-index: 100;
 }
@@ -1223,7 +1210,7 @@ button { cursor: pointer; }
 .swatch.selected { border-color: #fff; transform: scale(1.15); }
 
 /* Mobile Drawers */
-.drawer-scrim { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 38; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.drawer-scrim { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 38; }
 .drawer-scrim.open { display: block; }
 
 @media (max-width: 1080px) {
@@ -2226,10 +2213,13 @@ function setCoreMode(mode, label) {
     chatView.classList.toggle("mode-speaking", mode === "speaking");
   }
   txt.textContent = label || (mode === "idle" ? "STANDBY" : mode.toUpperCase());
+  if (typeof window.wakeHelixOrb === "function") window.wakeHelixOrb();
 }
 
 // ---------------- Living 60fps Entity Engine (Full-Screen Neural Aura + Hero Entity + Persistent Nucleus)
 let helixRaf = null;
+let helixTimer = null;
+window.wakeHelixOrb = () => {};
 const BG_MOTES = Array.from({ length: 42 }, (_, i) => ({
   x: (Math.sin(i * 12.9898) * 43758.5453) % 1,
   y: (Math.sin(i * 78.233) * 19341.231) % 1,
@@ -2275,6 +2265,9 @@ function drawFluidMembrane(ctx, cx, cy, baseR, t, r, g, b, intensity, layers) {
 
 function startHelixOrb() {
   if (helixRaf) cancelAnimationFrame(helixRaf);
+  if (helixTimer) clearTimeout(helixTimer);
+  helixRaf = 0;
+  helixTimer = 0;
   let t = 0;
   let spinPhase = 0;
   let outerArcAngle = 0;
@@ -2284,53 +2277,59 @@ function startHelixOrb() {
   let lastDrawAt = 0;
   let winFocused = typeof document.hasFocus === "function" ? document.hasFocus() : true;
 
-  function scheduleNext() {
-    if (document.hidden) {
-      helixRaf = 0;
-      return;
-    }
-    helixRaf = requestAnimationFrame(frame);
+  function stopLoop() {
+    if (helixRaf) { cancelAnimationFrame(helixRaf); helixRaf = 0; }
+    if (helixTimer) { clearTimeout(helixTimer); helixTimer = 0; }
   }
 
-  window.addEventListener("focus", () => {
-    winFocused = true;
-    if (!document.hidden && !helixRaf) { lastDrawAt = 0; scheduleNext(); }
-  });
-  window.addEventListener("blur", () => { winFocused = false; });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      if (helixRaf) { cancelAnimationFrame(helixRaf); helixRaf = 0; }
-    } else if (!helixRaf) {
-      lastDrawAt = 0;
-      scheduleNext();
+  function scheduleNext(delayMs) {
+    if (document.hidden || helixRaf || helixTimer) return;
+    if (delayMs <= 16) {
+      helixRaf = requestAnimationFrame(frame);
+    } else {
+      helixTimer = setTimeout(() => {
+        helixTimer = 0;
+        if (!document.hidden) helixRaf = requestAnimationFrame(frame);
+      }, delayMs);
     }
+  }
+
+  function wake(force = false) {
+    if (document.hidden) return;
+    if (force) lastDrawAt = 0;
+    if (!helixRaf && !helixTimer) scheduleNext(0);
+  }
+  window.wakeHelixOrb = () => wake(true);
+
+  window.addEventListener("focus", () => { winFocused = true; wake(true); });
+  window.addEventListener("blur", () => { winFocused = false; });
+  window.addEventListener("resize", () => wake(true), { passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopLoop();
+    else wake(true);
   });
 
   function frame(now) {
-    if (document.hidden) {
-      helixRaf = 0;
-      return;
-    }
+    helixRaf = 0;
+    if (document.hidden) return;
     const isThinking = state.coreMode === "thinking";
     const isListening = state.coreMode === "listening";
     const isSpeaking = state.coreMode === "speaking";
-    const isActive = isThinking || isListening || isSpeaking || state.activeView === "cad";
+    const isCad = state.activeView === "cad";
+    const isActive = isThinking || isListening || isSpeaking || isCad;
 
-    // Adaptive FPS: 30fps when focused & active, 10fps when focused & idle, 2fps when unfocused.
-    const minIntervalMs = !winFocused ? 500 : isActive ? 33 : 100;
-    if (lastDrawAt && now - lastDrawAt < minIntervalMs) {
-      scheduleNext();
-      return;
-    }
-    const dtScale = lastDrawAt ? Math.min(4.0, (now - lastDrawAt) / 16.67) : 1.0;
+    const dtScale = lastDrawAt ? Math.min(3.5, Math.max(0.5, (now - lastDrawAt) / 16.67)) : 1.0;
     lastDrawAt = now;
 
     // Smoothly interpolate project accent color so transitions feel organic
-    const colorBlend = Math.min(1, 0.06 * dtScale);
+    let colorDiff = 0;
+    const colorBlend = Math.min(1, 0.14 * dtScale);
     for (let k = 0; k < 3; k++) {
-      state.currentRgb[k] += (state.accentRgb[k] - state.currentRgb[k]) * colorBlend;
+      const diff = state.accentRgb[k] - state.currentRgb[k];
+      colorDiff += Math.abs(diff);
+      state.currentRgb[k] += diff * colorBlend;
     }
-    const ptrBlend = Math.min(1, 0.035 * dtScale);
+    const ptrBlend = Math.min(1, 0.06 * dtScale);
     state.smoothX += (state.pointerX - state.smoothX) * ptrBlend;
     state.smoothY += (state.pointerY - state.smoothY) * ptrBlend;
 
@@ -2341,16 +2340,20 @@ function startHelixOrb() {
       for (let i = 0; i < audioBins.length; i++) sum += audioBins[i];
       state.audioEnergy = state.audioEnergy * 0.68 + (sum / (audioBins.length * 135)) * 0.32;
     } else if (!micRecorder && !(wakeState && Date.now() < wakeFollowUpUntil)) {
-      state.audioEnergy *= Math.pow(0.88, dtScale);
+      state.audioEnergy *= Math.pow(0.82, dtScale);
+      if (state.audioEnergy < 0.005) state.audioEnergy = 0;
     }
 
     const [r, g, b] = state.currentRgb.map((v) => Math.round(v));
 
     // Smoothly blend state envelopes (0..1) so transitions feel alive and physical
-    const envBlend = Math.min(1, 0.095 * dtScale);
+    const envBlend = Math.min(1, 0.14 * dtScale);
     thinkLevel += ((isThinking ? 1 : 0) - thinkLevel) * envBlend;
     listenLevel += ((isListening ? 1 : 0) - listenLevel) * envBlend;
     speakLevel += ((isSpeaking ? 1 : 0) - speakLevel) * envBlend;
+    if (!isThinking && thinkLevel < 0.008) thinkLevel = 0;
+    if (!isListening && listenLevel < 0.008) listenLevel = 0;
+    if (!isSpeaking && speakLevel < 0.008) speakLevel = 0;
 
     const modeBoost =
       thinkLevel * 0.95 +
@@ -2703,9 +2706,19 @@ function startHelixOrb() {
       renderCadViewport(r, g, b);
     }
 
-    scheduleNext();
+    // Sleep completely at 0% GPU/CPU once idle and settled; animate smoothly at 24fps when active.
+    const settled =
+      !isActive &&
+      thinkLevel === 0 &&
+      listenLevel === 0 &&
+      speakLevel === 0 &&
+      state.audioEnergy === 0 &&
+      colorDiff < 1.2;
+    if (!settled) {
+      scheduleNext(winFocused ? 42 : 250);
+    }
   }
-  scheduleNext();
+  wake(true);
 }
 
 // ---------------- Markdown Renderer
@@ -3011,6 +3024,7 @@ function applyAccent(hex) {
   const c = (!hex || hex.toLowerCase() === "#38bdf8") ? "#ff6b35" : hex;
   const rgb = hexToRgb(c);
   state.accentRgb = rgb;
+  if (typeof window.wakeHelixOrb === "function") window.wakeHelixOrb();
   document.documentElement.style.setProperty("--accent", c);
   document.documentElement.style.setProperty("--accent-rgb", rgb.join(", "));
   $("hdr-dot").style.background = c;
@@ -3178,6 +3192,7 @@ function switchView(view) {
   document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   renderProjectList();
   syncResetGeneralBtn();
+  if (typeof window.wakeHelixOrb === "function") window.wakeHelixOrb();
 
   if (view === "chat") {
     syncProjectUI();
