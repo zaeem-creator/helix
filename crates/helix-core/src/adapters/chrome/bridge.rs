@@ -1,8 +1,7 @@
 //! Local WebSocket bridge for the Manifest V3 Helix Chrome Extension.
 //!
-//! When the extension connects to `ws://127.0.0.1:<port>/ws/chrome`, all `chrome.*`
-//! tools route through this bridge first (zero remote-debugging approval popups),
-//! falling back to the direct `DevToolsActivePort` CDP transport if disconnected.
+//! All `chrome.*` tools route exclusively through this bridge over
+//! `ws://127.0.0.1:<port>/ws/chrome` with zero external remote-debugging popups.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -10,7 +9,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use tokio::sync::{Mutex, RwLock, mpsc, oneshot};
+use tokio::sync::{Mutex, Notify, RwLock, mpsc, oneshot};
 use tracing::{info, warn};
 
 type PendingMap = HashMap<String, oneshot::Sender<Value>>;
@@ -22,6 +21,7 @@ pub struct ExtensionBridge {
     version: RwLock<String>,
     conn_seq: AtomicU64,
     req_seq: AtomicU64,
+    connect_notify: Notify,
 }
 
 impl ExtensionBridge {
@@ -33,11 +33,25 @@ impl ExtensionBridge {
             version: RwLock::new(String::new()),
             conn_seq: AtomicU64::new(0),
             req_seq: AtomicU64::new(0),
+            connect_notify: Notify::new(),
         }
     }
 
     pub fn is_connected(&self) -> bool {
         self.connected.load(Ordering::Acquire)
+    }
+
+    /// Wait up to `wait` for the Chrome extension to connect (handles brief MV3 reconnects).
+    pub async fn wait_connected(&self, wait: Duration) -> bool {
+        if self.is_connected() {
+            return true;
+        }
+        let notified = self.connect_notify.notified();
+        if self.is_connected() {
+            return true;
+        }
+        let _ = tokio::time::timeout(wait, notified).await;
+        self.is_connected()
     }
 
     pub async fn version(&self) -> String {
@@ -50,6 +64,7 @@ impl ExtensionBridge {
         *self.tx.lock().await = Some(tx);
         *self.version.write().await = version.clone();
         self.connected.store(true, Ordering::Release);
+        self.connect_notify.notify_waiters();
         info!("chrome extension bridge connected (v{version}, conn #{seq})");
         seq
     }

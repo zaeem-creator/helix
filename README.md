@@ -42,14 +42,14 @@ flowchart LR
 | :--- | :--- | :--- |
 | **State & Memory** | Single-writer SQLite Core (`FTS5` + local cosine vector search) with Git Markdown export | Eliminates multi-device sync conflicts that corrupt file-synced databases. |
 | **Multi-Device Mesh** | One persistent WebSocket (`/ws/node`) with concurrent RPC dispatch | Core can drive desktop Chrome, files, apps, and printers on a Windows laptop over Tailscale without exposing ports. |
-| **Browser Automation** | Native Rust CDP client reading `DevToolsActivePort` over one persistent flattened-session WebSocket | Works with Chrome 136/144+ `chrome://inspect/#remote-debugging` (where `/json/list` is disabled) and avoids repeated permission prompts per tool call. |
+| **Browser Automation** | Manifest V3 Chrome extension (`extensions/helix-chrome`) over local `/ws/chrome` WebSocket | Drives the user's real Chrome tabs and logins with zero external remote-debugging approval popups across Chrome and Helix restarts. |
 | **Turn Resilience** | Server-side `live_turns` hub + broadcast event replay on reconnect | Switching apps on mobile or dropping Wi-Fi never aborts an active agent turn. |
 | **Concurrency & Safety** | Per-session `Mutex<SessionState>`, fail-closed Tailscale auth, and `destructive_when` predicates | Prevents cross-session state leaks and gates destructive or secret-touching calls behind explicit confirmation and `actions.log` auditing. |
 | **Voice Pipeline** | Native `cpal` audio capture, energy VAD, local Whisper STT, streaming clause-level TTS with barge-in, and 80ms same-room wake arbitration | Prevents two machines in the same room from answering the same wake word at once. |
 
 ## Workspace Layout
 
-- [`crates/helix-core`](crates/helix-core): Runtime, config, tiered router, safety gate, tool registry, hybrid SQLite + vector knowledge store, nightly distiller, Git export, persistent worker manager, specialist catalog, and native adapters (persistent Chrome CDP, files with undo snapshots, Gmail/Calendar, Brightspace ICS, Cloudflare/Stripe/GitHub, parametric `build123d` CAD + Blender Cycles rendering, local Ollama).
+- [`crates/helix-core`](crates/helix-core): Runtime, config, tiered router, safety gate, tool registry, hybrid SQLite + vector knowledge store, nightly distiller, Git export, persistent worker manager, specialist catalog, and native adapters (Manifest V3 Chrome extension bridge, files with undo snapshots, Gmail/Calendar, Brightspace ICS, Cloudflare/Stripe/GitHub, parametric `build123d` CAD + Blender Cycles rendering, local Ollama).
 - [`crates/helix-server`](crates/helix-server): Axum HTTP/WebSocket server, fail-closed Tailscale auth, Core/Body mesh hub, 80ms wake arbitrator, macOS iMessage bridge, 24/7 autonomy scheduler, Streamable HTTP MCP server, and embedded desktop/mobile web UI.
 - [`crates/helix-voice`](crates/helix-voice): Native `cpal` capture, resampling, energy VAD, local `whisper-cli` wrapper with hallucination filtering, wake-word arbitration client, and streaming TTS queue.
 - [`crates/helix-cli`](crates/helix-cli): Single `helix` binary (`serve`, `chat`, `voice`, `tools`, `run`, `route`, `knowledge`, `migrate-jarvis`).

@@ -58,25 +58,10 @@ fn local_capabilities_line(config: &HelixConfig) -> String {
                         .is_some_and(|v| !v.trim().is_empty())
                 })
             });
-    let has_cdp_port = (cfg!(windows)
-        && dirs::data_local_dir().is_some_and(|d| {
-            d.join("Google")
-                .join("Chrome")
-                .join("User Data")
-                .join("DevToolsActivePort")
-                .is_file()
-        }))
-        || (cfg!(target_os = "macos")
-            && dirs::home_dir().is_some_and(|h| {
-                h.join("Library/Application Support/Google/Chrome/DevToolsActivePort")
-                    .is_file()
-            }));
     let chrome_state = if crate::adapters::chrome::extension_bridge().is_connected() {
         "extension_connected"
-    } else if has_cdp_port {
-        "cdp_ready"
     } else {
-        "not_detected"
+        "extension_disconnected"
     };
     format!(
         "gmail_oauth={}, imessage={}, brightspace_ics={}, local_chrome={}",
@@ -159,7 +144,7 @@ pub fn build_system_prompt(
         "- Check `<capabilities>` below before offering a fallback action. Never offer to send via `gmail_send` or iMessage if unavailable on this node (for example when Mac mini Core is offline and `gmail_oauth=missing_locally`); instead offer or execute a working path right away (such as logged-in Gmail in Chrome or a clickable link in chat).".into(),
         "- Always read the `<device from=\"...\" platform=\"...\" client=\"...\">` tag on each turn to know exactly what platform the user is messaging from (Windows laptop Desktop app, iPhone mobile PWA, iMessage, macOS, or web browser) and adapt your actions and formatting: on Windows laptop, use `nodes_call(node=\"laptop\", ...)` for local apps, files, Chrome, and printing; on iPhone/iMessage, keep formatting compact (avoid wide tables) and deliver downloadable links or summaries instead of opening desktop apps unless asked.".into(),
         "- Your `helix` MCP server exposes all Mac mini tools locally AND remote Body devices via `nodes_list` and `nodes_call(node=\"laptop\", tool=..., params=...)`. `system_shell` is pre-authorized to run directly without asking confirmation (never use it to kill or kickstart `com.helix.core`; use `core_restart` instead).".into(),
-        "- Seamless Main-Browser Control (`chrome.*`): the user's main Chrome browser runs on their Windows laptop (`node=\"laptop\"`) with active logins and tabs (Gmail, Brightspace, web apps, etc.). Always drive it via `nodes_call(node=\"laptop\", tool=\"chrome.*\", params=...)` using the Helix Chrome Extension bridge (or persistent CDP fallback): call `chrome.tabs` to list tabs, `chrome.focus(url_contains=...)` (or `chrome.open(url=...)`) to target the right tab (Helix remembers the active tab automatically), `chrome.snapshot(filter=..., viewport_only=...)` to inspect numbered interactive `uid` controls (`h1`, `h2`, ...), then drive with `chrome.click`, `chrome.fill`, `chrome.press_key`, `chrome.hover`, `chrome.scroll`, `chrome.wait`, `chrome.navigate`, `chrome.eval`, and `chrome.screenshot` (Core saves remote screenshots locally under `core_path` so you can view them directly). Never call `chrome.launch` when main Chrome is open. If a `chrome.*` call returns `chrome_approval_timeout`, tell the user plainly to click Allow on Chrome's one-time remote debugging prompt (or load the Helix Chrome extension for zero-prompt control). If it returns `chrome_remote_debugging_disabled`, tell them to load the Helix Chrome extension or enable remote debugging at `chrome://inspect/#remote-debugging`.".into(),
+        "- Seamless Main-Browser Control (`chrome.*`): the user's main Chrome browser runs on their Windows laptop (`node=\"laptop\"`) with active logins and tabs (Gmail, Brightspace, web apps, etc.) and is controlled exclusively through the Manifest V3 Helix Browser Bridge Chrome extension. Always drive it via `nodes_call(node=\"laptop\", tool=\"chrome.*\", params=...)`: call `chrome.tabs` to list tabs, `chrome.focus(url_contains=...)` (or `chrome.open(url=...)`) to target the right tab (Helix remembers the active tab automatically), `chrome.snapshot(filter=..., viewport_only=...)` to inspect numbered interactive `uid` controls (`h1`, `h2`, ...), then drive with `chrome.click`, `chrome.fill`, `chrome.press_key`, `chrome.hover`, `chrome.scroll`, `chrome.wait`, `chrome.navigate`, `chrome.eval`, and `chrome.screenshot` (Core saves remote screenshots locally under `core_path` so you can view them directly). Never try to launch a separate Chrome instance or use external CDP / `chrome://inspect/#remote-debugging`. If a `chrome.*` call returns `chrome_extension_disconnected`, tell the user plainly to open Chrome or check that the Helix Browser Bridge extension badge shows ON.".into(),
         "- Use `web_fetch_page`, `web_screenshot`, and `web_check_site` for headless Mac mini browser tasks without touching the Windows laptop. Use `local_summarize` / `local_extract_index` for zero-cost local Ollama summarization of large docs/PDFs.".into(),
         "- If a tool returns pending_confirmation=true, ask the user plainly first and only re-call with confirmed=true after they approve.".into(),
         "- Self-repair and restarts: NEVER run raw `launchctl kickstart` on `com.helix.core` via `system_shell`. Always call `core_restart(reason=..., changes=..., session_id=...)` after verifying your build, then immediately send the user a clear summary telling them what changed and that Core is restarting now and will post a live verification update once back online.".into(),
