@@ -233,14 +233,15 @@ pub fn register_chrome_tools(registry: &mut ToolRegistry, config: Arc<HelixConfi
         registry,
         "chrome.snapshot",
         "snapshot",
-        "Capture a structured interactive DOM snapshot of the active Chrome tab (numbered uid elements like h1, h2 for chrome.click/chrome.fill, shadow DOM and same-origin iframe support, scroll position, and visible text excerpt).",
+        "Capture a fast, compact interactive DOM snapshot of the active Chrome tab (numbered uid elements like h1, h2 including canvas bounds for chrome.click/chrome.fill/chrome.drag, shadow DOM and same-origin iframes, scroll state, and text excerpt).",
         json!({
             "type": "object",
             "properties": merge_props(json!({
                 "filter": { "type": "string", "description": "Optional case-insensitive filter string to narrow elements on dense apps." },
                 "viewport_only": { "type": "boolean", "description": "If true, only list elements currently inside the visible viewport." },
-                "max_elements": { "type": "integer", "description": "Max interactive elements to return (default 180, max 400)." },
-                "text_chars": { "type": "integer", "description": "Max visible text excerpt chars (default 3500, max 16000)." }
+                "compact": { "type": "boolean", "description": "Return token-efficient compact element lines (default true). Set false for full JSON objects." },
+                "max_elements": { "type": "integer", "description": "Max interactive elements to return (default 160, max 400)." },
+                "text_chars": { "type": "integer", "description": "Max visible text excerpt chars (default 2200, 0 to omit, max 16000)." }
             }))
         }),
         Duration::from_secs(20),
@@ -347,10 +348,11 @@ pub fn register_chrome_tools(registry: &mut ToolRegistry, config: Arc<HelixConfi
         registry,
         "chrome.scroll",
         "scroll",
-        "Scroll the active Chrome page or a specific scrollable container (direction: down/up/top/bottom or dx/dy pixels).",
+        "Scroll the active Chrome page or a specific scrollable container by uid or CSS selector (direction: down/up/top/bottom or dx/dy pixels).",
         json!({
             "type": "object",
             "properties": merge_props(json!({
+                "uid": { "type": "string", "description": "Optional element uid to scroll inside or scroll into view." },
                 "direction": { "type": "string", "enum": ["down", "up", "top", "bottom"] },
                 "dx": { "type": "integer", "description": "Horizontal scroll delta in pixels." },
                 "dy": { "type": "integer", "description": "Vertical scroll delta in pixels (positive = down)." },
@@ -385,11 +387,12 @@ pub fn register_chrome_tools(registry: &mut ToolRegistry, config: Arc<HelixConfi
         registry.register(ToolSpec {
             name: "chrome.screenshot".into(),
             domain: "browser_chrome".into(),
-            description: "Capture a visual screenshot of the active Chrome tab via the Helix extension so Helix can inspect layouts, diagrams, or modals directly.".into(),
+            description: "Capture a visual screenshot of the active Chrome tab via the Helix extension. Pass annotate=true for Set-of-Mark numbered uid overlays on interactive controls.".into(),
             input_schema: json!({
                 "type": "object",
                 "properties": merge_props(json!({
                     "full_page": { "type": "boolean", "description": "Capture beyond viewport if true (default false)." },
+                    "annotate": { "type": "boolean", "description": "Temporarily draw numbered uid badges (h1, h2, ...) over visible interactive controls and return matching compact labels (default false)." },
                     "format": { "type": "string", "enum": ["jpeg", "png"], "description": "Image format (default 'jpeg')." }
                 }))
             }),
@@ -457,6 +460,73 @@ pub fn register_chrome_tools(registry: &mut ToolRegistry, config: Arc<HelixConfi
         }),
         Duration::from_secs(20),
     );
+
+    // 17. chrome.drag
+    register_ext_tool(
+        registry,
+        "chrome.drag",
+        "drag",
+        "Perform a smooth trusted mouse drag-and-drop from a source control/point to a destination control/point or relative (dx, dy) offset (ideal for diagram palettes, canvases, sliders, and drag-drop editors).",
+        json!({
+            "type": "object",
+            "properties": merge_props(json!({
+                "from_uid": { "type": "string", "description": "Source element uid from chrome.snapshot." },
+                "from_selector": { "type": "string", "description": "Source CSS selector." },
+                "from_text": { "type": "string", "description": "Source visible text/label." },
+                "from_x": { "type": "number", "description": "Source viewport X coordinate." },
+                "from_y": { "type": "number", "description": "Source viewport Y coordinate." },
+                "to_uid": { "type": "string", "description": "Destination element uid." },
+                "to_selector": { "type": "string", "description": "Destination CSS selector." },
+                "to_text": { "type": "string", "description": "Destination visible text/label." },
+                "to_x": { "type": "number", "description": "Destination viewport X coordinate." },
+                "to_y": { "type": "number", "description": "Destination viewport Y coordinate." },
+                "dx": { "type": "number", "description": "Relative horizontal drag delta from start point." },
+                "dy": { "type": "number", "description": "Relative vertical drag delta from start point." },
+                "steps": { "type": "integer", "description": "Interpolation steps (default 12, range 3..40)." }
+            }))
+        }),
+        Duration::from_secs(20),
+    );
+
+    // 18. chrome.batch
+    register_ext_tool(
+        registry,
+        "chrome.batch",
+        "batch",
+        "Execute up to 30 sequential browser actions (click, fill, drag, press_key, hover, scroll, wait, navigate, eval, snapshot, read) in ONE tool call with zero LLM round-trips between steps. Optionally appends a final compact snapshot.",
+        json!({
+            "type": "object",
+            "properties": merge_props(json!({
+                "steps": {
+                    "type": "array",
+                    "description": "Ordered list of step objects, each with an 'action' ('click', 'fill', 'drag', 'press_key', 'hover', 'scroll', 'wait', 'navigate', 'eval', 'snapshot', 'read', 'focus') plus that action's parameters.",
+                    "items": { "type": "object" }
+                },
+                "stop_on_error": { "type": "boolean", "description": "Stop immediately if a step fails (default true)." },
+                "final_snapshot": { "type": "boolean", "description": "Append a compact viewport snapshot after the last step (default false)." },
+                "snapshot_viewport_only": { "type": "boolean", "description": "Restrict final_snapshot to visible viewport elements (default true)." }
+            })),
+            "required": ["steps"]
+        }),
+        Duration::from_secs(75),
+    );
+
+    // 19. chrome.console
+    register_ext_tool(
+        registry,
+        "chrome.console",
+        "console",
+        "Read buffered console logs, warnings, errors, and uncaught exceptions from the active Chrome tab.",
+        json!({
+            "type": "object",
+            "properties": merge_props(json!({
+                "level": { "type": "string", "enum": ["all", "warning", "error"], "description": "Minimum severity filter (default 'all')." },
+                "attach": { "type": "boolean", "description": "Attach debugger listener if not already attached so future console messages buffer (default false)." },
+                "clear": { "type": "boolean", "description": "Clear the buffer after reading (default false)." }
+            }))
+        }),
+        EXT_CMD_TIMEOUT,
+    );
 }
 
 #[cfg(test)]
@@ -480,6 +550,9 @@ mod tests {
         // chrome.launch is intentionally absent in extension-only mode.
         assert!(reg.get("chrome.launch").is_none());
         assert!(reg.get("chrome.tabs").is_some());
+        assert!(reg.get("chrome.batch").is_some());
+        assert!(reg.get("chrome.drag").is_some());
+        assert!(reg.get("chrome.console").is_some());
 
         let bridge = extension_bridge();
         assert!(!bridge.is_connected());

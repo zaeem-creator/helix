@@ -38,7 +38,7 @@ fn mcp_tools_list(state: &AppState) -> Vec<Value> {
         }),
         json!({
             "name": "nodes_call",
-            "description": "Run any Helix desktop tool remotely on a connected Body device (for example node='laptop' with main-Chrome tools 'chrome.status', 'chrome.tabs', 'chrome.focus', 'chrome.open', 'chrome.navigate', 'chrome.close_tab', 'chrome.snapshot', 'chrome.read', 'chrome.click', 'chrome.fill', 'chrome.press_key', 'chrome.hover', 'chrome.scroll', 'chrome.wait', 'chrome.screenshot', 'chrome.eval', or 'apps.launch', 'files.read', 'files.write', 'files.list', 'print.printers', 'print.file', 'system.vitals', 'system.shell', 'vscode.open'). Pass confirmed=true only after the user explicitly confirms a destructive action.",
+            "description": "Run any Helix desktop tool remotely on a connected Body device (for example node='laptop' with main-Chrome extension tools 'chrome.status', 'chrome.tabs', 'chrome.focus', 'chrome.open', 'chrome.navigate', 'chrome.close_tab', 'chrome.snapshot', 'chrome.read', 'chrome.click', 'chrome.fill', 'chrome.drag', 'chrome.batch', 'chrome.press_key', 'chrome.hover', 'chrome.scroll', 'chrome.wait', 'chrome.screenshot', 'chrome.eval', 'chrome.console', or 'apps.launch', 'files.read', 'files.write', 'files.list', 'print.printers', 'print.file', 'system.vitals', 'system.shell', 'vscode.open'). Pass confirmed=true only after the user explicitly confirms a destructive action.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -202,13 +202,14 @@ pub async fn mcp_handler(State(state): State<AppState>, Json(req): Json<Value>) 
                 if node.is_empty() || resolved_tool.is_empty() {
                     json!({ "ok": false, "error": "missing_node_or_tool" })
                 } else {
-                    let node_timeout = if resolved_tool == "system.shell" {
-                        Duration::from_secs(90)
-                    } else if resolved_tool.starts_with("chrome.") {
-                        Duration::from_secs(45)
-                    } else {
-                        Duration::from_secs(30)
-                    };
+                    let node_timeout =
+                        if resolved_tool == "system.shell" || resolved_tool == "chrome.batch" {
+                            Duration::from_secs(90)
+                        } else if resolved_tool.starts_with("chrome.") {
+                            Duration::from_secs(45)
+                        } else {
+                            Duration::from_secs(30)
+                        };
                     let mut out = state
                         .nodes
                         .call_node(node, &resolved_tool, params, confirmed, node_timeout)
@@ -222,7 +223,9 @@ pub async fn mcp_handler(State(state): State<AppState>, Json(req): Json<Value>) 
                     .and_then(|o| o.remove("confirmed"))
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
-                let timeout_secs = if reg_name.starts_with("chrome.") {
+                let timeout_secs = if reg_name == "chrome.batch" {
+                    90
+                } else if reg_name.starts_with("chrome.") {
                     45
                 } else {
                     match reg_name.as_str() {

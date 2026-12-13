@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Helix Browser Bridge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Permanent zero-prompt browser bridge connecting your main Chrome browser to Helix.",
   "permissions": [
     "tabs",

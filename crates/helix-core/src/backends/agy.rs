@@ -499,14 +499,14 @@ impl IntelligenceBackend for AntigravityBackend {
         let initial_cid = worker.conversation_id.clone();
         // Activity-aware timeout: allow up to 5 minutes of silence on Neon High/XHigh
         // (4 minutes on Medium) so deep reasoning and long MCP calls never hit premature
-        // idle timeouts, and up to 20 minutes total for multi-step engineering work.
+        // idle timeouts, and up to 60 minutes total for active multi-step browser or coding work.
         let min_idle = if request.model.ends_with("-xhigh") || request.model.ends_with("-high") {
             300.0
         } else {
             240.0
         };
         let idle_timeout = Duration::from_secs_f64(request.timeout_s.max(min_idle).min(420.0));
-        let total_timeout = Duration::from_secs_f64(request.timeout_s.max(1200.0));
+        let total_timeout = Duration::from_secs_f64(request.timeout_s.max(3600.0));
         let mut resp = read_turn_events_with_timeouts(
             &mut worker.stdout,
             &initial_cid,
@@ -538,11 +538,11 @@ impl IntelligenceBackend for AntigravityBackend {
             );
         }
         if resp.error == "agy_turn_timeout" || resp.error == "agy_idle_timeout" || saw_schedule {
-            let timed_out_empty = (resp.error == "agy_turn_timeout"
-                || resp.error == "agy_idle_timeout")
-                && resp.text.trim().is_empty();
-            if timed_out_empty || saw_schedule {
-                // Drop wedged conversation IDs so the next turn does not re-attach to a hung thread.
+            let idle_timed_out_empty =
+                resp.error == "agy_idle_timeout" && resp.text.trim().is_empty();
+            if idle_timed_out_empty || saw_schedule {
+                // Drop wedged conversation IDs on silent idle hangs or schedule timers,
+                // but preserve conversation_id on active agy_turn_timeout so "continue" resumes seamlessly.
                 self.conversation_ids
                     .lock()
                     .await
