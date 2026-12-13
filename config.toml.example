@@ -1,0 +1,88 @@
+# Helix configuration. Copy to config.toml and customize.
+# Secrets belong in .env only, never here.
+
+[assistant]
+name = "Helix"
+wake_words = ["hey helix"]
+timezone = "America/Indianapolis"
+
+[node]
+# "core" = Mac mini (brain, knowledge base, scheduler, iMessage, Tailscale Serve)
+# "body" = Windows laptop (HUD, mic/speaker, local Windows tools, fallback brain)
+role = "body"
+name = "laptop"
+core_url = "https://your-core-host.tailnet.ts.net"
+# Local peers for direct tool RPC (name -> Tailscale HTTPS or LAN URL)
+[node.peers]
+mac = "https://your-core-host.tailnet.ts.net"
+
+[backend]
+# "agy" = piggyback on your Antigravity / Google AI subscription (default, $0 extra API)
+# "gemini_api" = direct google-genai SDK (requires GEMINI_API_KEY)
+provider = "agy"
+# Path to agy binary. "auto" checks PATH and ~/.gemini/bin/agy(.exe).
+agy_path = "auto"
+# Keep a warm persistent agy worker per active session to eliminate cold start.
+persistent_workers = true
+# Hard timeout per turn in seconds.
+turn_timeout_s = 180.0
+# Local Helix MCP server port (loopback only, used by agy to call Helix tools).
+mcp_port = 7710
+
+[router]
+enabled = true
+force_tier = ""            # "" = auto | "execution" | "reasoning"
+
+[router.models]
+# Fast conversational and quick-lookup tier
+execution = "gemini-4-neon-medium"
+# Deep reasoning, coding, browser driving, CAD, and multi-agent work
+reasoning = "gemini-4-neon-xhigh"
+# Background distillation, triage, and autonomous checks
+background = "gemini-4-neon-high"
+
+[safety]
+# "ask" = hold destructive actions for confirmation; "auto" = run and log to actions.log
+mode = "ask"
+
+[knowledge]
+# Authoritative DB on Core; local cache/outbox on Body.
+db_path = "data/helix.db"
+# Plain Markdown Git mirror (Core writes only; never uses OneDrive).
+git_export_dir = ""        # e.g. "~/helix-knowledge" on Mac mini
+git_auto_push = false
+# Local embeddings on Mac mini (Ollama/MLX, ~0.4 GB RAM)
+embedding_endpoint = "http://127.0.0.1:11434"
+embedding_model = "nomic-embed-text"
+distill_hour_local = 3     # 3:00 AM nightly distillation on Core
+
+[voice]
+# Mode: "local" (Kokoro-82M + Silero VAD + Whisper Large v3 Turbo) | "live" (Gemini Live API)
+mode = "local"
+hotkey = "ctrl_r"
+wake_word_enabled = true
+wake_threshold = 0.65
+wake_frames = 2
+end_of_speech_ms = 650
+follow_up_window_s = 9.0
+# Stream sentences to TTS as they arrive instead of waiting for full turn completion.
+streaming_tts = true
+# Local voice-models service (Kokoro-82M TTS, Silero VAD, openWakeWord, Whisper Large v3 Turbo)
+models_url = "http://127.0.0.1:7720"
+tts_voice = "bm_george"
+tts_speed = 1.1
+stt_model = "mlx-community/whisper-large-v3-turbo"
+vad_threshold = 0.5
+
+[code]
+# Friendly repo name -> absolute path
+[code.repos]
+helix = "/path/to/helix"
+
+[server]
+host = "127.0.0.1"
+port = 7700
+
+[imessage]
+enabled = false            # Enable on Mac mini Core only
+allowed_senders = []       # Your iPhone number / Apple ID email

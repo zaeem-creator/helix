@@ -1,0 +1,27 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Secrets & live local config
+.env
+config.toml
+credentials.json
+*.pem
+*.key
+
+# Runtime data (SQLite, logs, backups, models, caches)
+data/
+__pycache__/
+*.pyc
+.venv-voice/
+
+# Desktop / Tauri frontend
+desktop/node_modules/
+desktop/dist/
+desktop/src-tauri/target/
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
